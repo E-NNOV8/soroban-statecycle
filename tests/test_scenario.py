@@ -232,6 +232,7 @@ class ScenarioTests(unittest.TestCase):
         plan = export_restoration_plan(graph)
         self.assertEqual(plan["total_contracts"], 3)
         self.assertEqual(plan["restoration_order"], ["token", "pool", "router"])
+        self.assertTrue((ROOT / "docs" / "RETAINED_PROOF.md").exists())
 
 if __name__=='__main__':unittest.main()
 
