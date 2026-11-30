@@ -66,6 +66,24 @@ It changes only its new development network's archival settings through a real
 consensus upgrade. Signing identities remain in ignored local files. Root
 `scenarios/` files are the original fixture templates; setup supplies fresh addresses.
 
+### Offline analysis & retained-proof CLI subcommands
+
+Without Docker, you can run the offline verification, TTL auditing, dependency planning, and report export subcommands directly:
+
+```sh
+# Self-check retained Core/Blend archival proof artifacts
+PYTHONPATH=src python3 -m archival_regression verify-retained docs/experiments/stage1/blend-pilot
+
+# Audit TTL monotonicity and ledger-to-ledger deltas from a checkpoint file
+PYTHONPATH=src python3 -m archival_regression ttl-audit examples/fixtures/archival_checkpoint_fixture.json
+
+# Validate multi-contract archival dependency DAG and compute restoration order
+PYTHONPATH=src python3 -m archival_regression plan-restore deps.json --format markdown
+
+# Export campaign results or phase timings to HTML or CSV
+PYTHONPATH=src python3 -m archival_regression report result.json --format html --out report.html
+```
+
 ## Results and evidence
 
 | Result | Meaning |
