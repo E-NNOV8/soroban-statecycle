@@ -20,6 +20,7 @@ from .scenario import (
     validate_ttl_monotonicity,
     verify_archival_dependency_graph,
 )
+from .xdr_ttl import decode_ttl_entry_xdr, diff_checkpoints
 
 
 def _cmd_run(args):
@@ -145,6 +146,52 @@ def _cmd_report(args):
     return 0
 
 
+def _cmd_inspect_ttl(args):
+    decoded = decode_ttl_entry_xdr(args.xdr_base64, current_ledger=args.current_ledger)
+    print(json.dumps(decoded, indent=2))
+    return 1 if decoded.get('expired') else 0
+
+
+def _cmd_diff_checkpoints(args):
+    before = json.loads(args.before.read_text())
+    after = json.loads(args.after.read_text())
+    result = diff_checkpoints(before, after)
+    print(json.dumps(result, indent=2))
+    return 0 if result['status'] == 'PASS' else 1
+
+
+def _cmd_validate_batch(args):
+    root = args.scenarios_dir
+    if not root.is_dir():
+        raise Inconclusive(f'scenarios directory does not exist: {root}')
+    files = sorted(root.glob('*.json'))
+    if not files:
+        raise Inconclusive(f'no scenario JSON files found in {root}')
+    results = []
+    passed = 0
+    for f in files:
+        try:
+            cfg = load_scenario(f)
+            results.append({
+                'file': f.name,
+                'status': 'VALID',
+                'protocol': cfg['protocol'],
+                'entries': len(cfg['entries']),
+            })
+            passed += 1
+        except (Inconclusive, OSError, ValueError, KeyError, TypeError) as exc:
+            results.append({'file': f.name, 'status': 'INVALID', 'error': str(exc)})
+    summary = {
+        'status': 'PASS' if passed == len(files) else 'FAIL',
+        'total': len(files),
+        'valid': passed,
+        'invalid': len(files) - passed,
+        'scenarios': results,
+    }
+    print(json.dumps(summary, indent=2))
+    return 0 if passed == len(files) else 1
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='python3 -m archival_regression', description=__doc__)
     sub = parser.add_subparsers(dest='action', required=True)
@@ -170,6 +217,17 @@ def main(argv=None):
     rep_p.add_argument('--format', choices=['html', 'csv', 'json'], default='html', help='Report format')
     rep_p.add_argument('--out', type=Path, required=False, help='Optional output file path')
 
+    ttl_xdr_p = sub.add_parser('inspect-ttl', help='Decode base64 Stellar XDR TTLEntry and check expiration against current ledger')
+    ttl_xdr_p.add_argument('xdr_base64', type=str, help='Base64-encoded XDR TTLEntry or LedgerEntryData::TTL')
+    ttl_xdr_p.add_argument('--current-ledger', type=int, required=False, help='Current ledger sequence to compute remaining TTL')
+
+    diff_p = sub.add_parser('diff-checkpoints', help='Compare pre-archival and post-restore checkpoint JSONs for state durability and TTL extension')
+    diff_p.add_argument('before', type=Path, help='Pre-archival checkpoint JSON')
+    diff_p.add_argument('after', type=Path, help='Post-restore checkpoint JSON')
+
+    batch_p = sub.add_parser('validate-batch', help='Validate all scenario JSON files in a directory')
+    batch_p.add_argument('scenarios_dir', type=Path, help='Directory containing scenario *.json files')
+
     args = parser.parse_args(argv)
     try:
         if args.action == 'run':
@@ -182,6 +240,12 @@ def main(argv=None):
             return _cmd_plan_restore(args)
         if args.action == 'report':
             return _cmd_report(args)
+        if args.action == 'inspect-ttl':
+            return _cmd_inspect_ttl(args)
+        if args.action == 'diff-checkpoints':
+            return _cmd_diff_checkpoints(args)
+        if args.action == 'validate-batch':
+            return _cmd_validate_batch(args)
         raise Inconclusive(f'unsupported action: {args.action}')
     except (Inconclusive, OSError, ValueError, KeyError, TypeError) as e:
         print(json.dumps({'result': 'INCONCLUSIVE', 'reason': str(e)}))
