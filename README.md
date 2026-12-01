@@ -82,6 +82,18 @@ PYTHONPATH=src python3 -m archival_regression plan-restore deps.json --format ma
 
 # Export campaign results or phase timings to HTML or CSV
 PYTHONPATH=src python3 -m archival_regression report result.json --format html --out report.html
+
+# Decode a base64 Stellar XDR TTLEntry and check remaining ledgers
+PYTHONPATH=src python3 -m archival_regression inspect-ttl <base64-xdr> --current-ledger 450000
+
+# Compare pre-archival vs post-restore checkpoint snapshots for state durability & TTL extension
+PYTHONPATH=src python3 -m archival_regression diff-checkpoints before.json after.json
+
+# Validate all scenario JSON files in a directory
+PYTHONPATH=src python3 -m archival_regression validate-batch scenarios
+
+# Run the complete single-command reviewer verification suite
+./scripts/verify-all.sh
 ```
 
 ## Results and evidence
